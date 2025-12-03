@@ -79,6 +79,7 @@ include(CMakeDependentOption)
 option(TFLITE_ENABLE_INSTALL "Enable install rule" OFF)
 option(TFLITE_ENABLE_LABEL_IMAGE "Enable label_image example" OFF)
 option(TFLITE_ENABLE_BENCHMARK_MODEL "Enable the benchmark_model tool" OFF)
+option(TFLITE_ENABLE_PYTHON "Build the Python interpreter wrapper" OFF)
 option(TFLITE_ENABLE_RUY "Enable experimental RUY integration" OFF)
 option(TFLITE_ENABLE_RESOURCE "Enable experimental support for resources" ON)
 option(TFLITE_ENABLE_NNAPI "Enable NNAPI (Android only)." ON)
@@ -838,46 +839,57 @@ endif()
 # tensorflow/lite directory structure for generated headers.
 set(TFLITE_GENERATED_HEADERS_DIR ${CMAKE_BINARY_DIR}/tensorflow/lite)
 
-# Add the profiling proto directory.
-add_subdirectory(${TFLITE_SOURCE_DIR}/profiling/proto)
+# Add optional tooling only when requested.
+if(TFLITE_ENABLE_BENCHMARK_MODEL OR TFLITE_ENABLE_LABEL_IMAGE)
+  # Add the profiling proto directory.
+  add_subdirectory(${TFLITE_SOURCE_DIR}/profiling/proto)
 
-# Add the benchmark result proto directory.
-add_subdirectory(${TFLITE_SOURCE_DIR}/tools/benchmark/proto)
+  # Add the benchmark result proto directory.
+  add_subdirectory(${TFLITE_SOURCE_DIR}/tools/benchmark/proto)
 
-# Add the tf example directory.
-add_subdirectory(${TF_SOURCE_DIR}/core/example ${CMAKE_BINARY_DIR}/example_proto_generated)
+  # Add the tf example directory.
+  add_subdirectory(${TF_SOURCE_DIR}/core/example
+                   ${CMAKE_BINARY_DIR}/example_proto_generated)
+endif()
 
-# The benchmark tool.
-add_subdirectory(${TFLITE_SOURCE_DIR}/tools/benchmark)
+if(TFLITE_ENABLE_BENCHMARK_MODEL)
+  # The benchmark tool.
+  add_subdirectory(${TFLITE_SOURCE_DIR}/tools/benchmark)
+endif()
 
-# The label_image example.
-add_subdirectory(${TFLITE_SOURCE_DIR}/examples/label_image)
+if(TFLITE_ENABLE_LABEL_IMAGE)
+  # The label_image example.
+  add_subdirectory(${TFLITE_SOURCE_DIR}/examples/label_image)
+endif()
 
 # Python interpreter wrapper.
-add_library(_pywrap_tensorflow_interpreter_wrapper SHARED EXCLUDE_FROM_ALL
-  ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/interpreter_wrapper.cc
-  ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/interpreter_wrapper_pybind11.cc
-  ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/numpy.cc
-  ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/python_error_reporter.cc
-  ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/python_utils.cc
-)
+if(TFLITE_ENABLE_PYTHON)
+  add_library(_pywrap_tensorflow_interpreter_wrapper SHARED EXCLUDE_FROM_ALL
+    ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/interpreter_wrapper.cc
+    ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/interpreter_wrapper_pybind11.cc
+    ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/numpy.cc
+    ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/python_error_reporter.cc
+    ${TFLITE_SOURCE_DIR}/python/interpreter_wrapper/python_utils.cc
+  )
 
-# To remove "lib" prefix.
-set_target_properties(_pywrap_tensorflow_interpreter_wrapper PROPERTIES PREFIX "")
+  # To remove "lib" prefix.
+  set_target_properties(_pywrap_tensorflow_interpreter_wrapper
+                        PROPERTIES PREFIX "")
 
-target_include_directories(_pywrap_tensorflow_interpreter_wrapper
-  PUBLIC
-    ${TENSORFLOW_SOURCE_DIR}
-)
+  target_include_directories(_pywrap_tensorflow_interpreter_wrapper
+    PUBLIC
+      ${TENSORFLOW_SOURCE_DIR}
+  )
 
-target_link_libraries(_pywrap_tensorflow_interpreter_wrapper
-  tensorflow-lite
-  ${CMAKE_DL_LIBS}
-)
-target_compile_options(_pywrap_tensorflow_interpreter_wrapper
-  PUBLIC ${TFLITE_TARGET_PUBLIC_OPTIONS}
-  PRIVATE ${TFLITE_TARGET_PRIVATE_OPTIONS}
-)
+  target_link_libraries(_pywrap_tensorflow_interpreter_wrapper
+    tensorflow-lite
+    ${CMAKE_DL_LIBS}
+  )
+  target_compile_options(_pywrap_tensorflow_interpreter_wrapper
+    PUBLIC ${TFLITE_TARGET_PUBLIC_OPTIONS}
+    PRIVATE ${TFLITE_TARGET_PRIVATE_OPTIONS}
+  )
+endif()
 
 target_compile_options(xnnpack-delegate
   PUBLIC ${TFLITE_TARGET_PUBLIC_OPTIONS}
